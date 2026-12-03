@@ -63,7 +63,9 @@ class Bench:
     t_rise_drv: float = 1e-9      # driver output edge (s)
     dead: float = 10e-9           # dead time SR-off -> HS-on (s)
     coss_scale: float = 1.0
+    tau_oss: float = 0.0          # Coss loss time constant (s): series R = tau/Coss in both devices (revision)
     t_stop: float = 80e-9
+    iload_ramp: float = 0.0       # >0: load current ramps 0 -> iload over this time from 0.5 ns (startup aid)
     t_step: float = 2e-12
     # --- Phase 3/6 extensions (defaults reproduce the original bench exactly)
     device: str = "EPC2015C"
@@ -77,13 +79,14 @@ class Bench:
 
 def bench_deck(b: Bench) -> str:
     if b.device == "EPC2015C":
-        dn, sub = "EPC2015C_DS", epc_model.subckt("EPC2015C_DS", coss_scale=b.coss_scale)
+        dn, sub = "EPC2015C_DS", epc_model.subckt("EPC2015C_DS", coss_scale=b.coss_scale, tau_oss=b.tau_oss)
     else:
         import devices
-        dn, sub = devices.subckt(b.device, coss_scale=b.coss_scale)
+        dn, sub = devices.subckt(b.device, coss_scale=b.coss_scale, tau_oss=b.tau_oss)
     lgh = b.L_gate if b.L_gate_hs is None else b.L_gate_hs
     lgl = b.L_gate if b.L_gate_ls is None else b.L_gate_ls
     ploop = b.ploop_netlist or f"Lloop vc dh {b.L_loop}\nRloop dh dh2 {b.R_loop}"
+    iload_src = (f"PWL(0 0 0.5n 0 {0.5e-9 + b.iload_ramp:.6g} {b.iload})" if b.iload_ramp > 0 else f"{b.iload}")
     kl = "".join(f"{n} {a} {c} {k:.6g}\n" for n, a, c, k in (("Kph", "Lloop", "LGH", b.k_p_hs),
                                                                ("Kpl", "Lloop", "LGL", b.k_p_ls),
                                                                ("Kgg", "LGH", "LGL", b.k_hs_ls)) if k != 0.0)
@@ -102,7 +105,7 @@ Resr ce 0 {b.esr_cin}
 {ploop}
 XHS dh2 gh sw {dn}
 XSR sw gl 0 {dn}
-Iload sw 0 {b.iload}
+Iload sw 0 {iload_src}
 * gate drivers: ideal source -> Rdrive -> Lgate ; separate pull-up/down via diodes-free switch of R
 VGH ghd_s sw PULSE(0 {b.v_drive} {t2} {b.t_rise_drv} {b.t_rise_drv} 1 2)
 BRH ghd_s ghi I = V(ghd_s,ghi)*(1/{b.r_pulldown} + (1/{b.r_pullup}-1/{b.r_pulldown})*0.5*(1+tanh(V(ghd_s,ghi)/0.02)))
@@ -118,6 +121,15 @@ wrdata out.txt v(sw) i(Lloop) v(gh,sw) v(gl) v(vc){probes}
 .endc
 .end
 """
+
+
+def calibration() -> dict:
+    """Calibrated drive and Coss-loss time constant (results/revision/calibration.json, scripts/p11_circuit.py).
+    The loop resistance is the extracted copper resistance; the measurement-chain bandwidth is NOT applied
+    (device-level predictions are unfiltered)."""
+    import json
+    c = json.loads((ROOT / "results" / "revision" / "calibration.json").read_text())["point"]
+    return dict(r_pullup=float(c["r_pullup"]), tau_oss=float(c["tau_oss"]))
 
 
 def run_bench(b: Bench, workdir=None) -> dict:

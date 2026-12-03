@@ -10,7 +10,7 @@
         "solder_mask_to_copper_clearance": 0.0
       },
       "rule_severities": {
-        "solder_mask_bridge": "ignore"
+        "solder_mask_bridge": "error"
       }
     }
   },

@@ -163,7 +163,7 @@ def write_project(board_path):
             "rules": {"min_clearance": 0.1, "min_track_width": 0.1, "min_via_diameter": 0.5,
                       "min_through_hole_diameter": 0.3, "min_copper_edge_clearance": 0.3,
                       "solder_mask_to_copper_clearance": 0.0},
-            "rule_severities": {"solder_mask_bridge": "ignore"}}},
+            "rule_severities": {"solder_mask_bridge": "error"}}},
         "net_settings": {"classes": [{"name": "Default", "clearance": 0.1, "track_width": 0.15,
                                       "via_diameter": 0.6, "via_drill": 0.3}]},
         "meta": {"filename": os.path.basename(board_path).replace(".kicad_pcb", ".kicad_pro"), "version": 1},
@@ -176,6 +176,8 @@ def write_stackup(path, st):
     cu, d1, T = st["cu"], st["d1"], st["T"]
     ci = st.get("cu_in") or cu            # inner copper (JLCPCB: 0.5 oz); absent = same as outer
     core = T - 2 * d1 - cu - 2 * ci       # T is L1-to-L4 copper centre distance
+    if core < 0.075:                      # layouts.MIN_CORE: refuse a stackup that cannot be built
+        raise ValueError(f"core {core:.4f} mm < 0.075 mm for T={T}, d1={d1}, cu={cu}, cu_in={ci}")
     def cl(name, t):
         return f'      (layer "{name}" (type "copper") (thickness {t:.4f}))'
     def dl(i, kind, t):

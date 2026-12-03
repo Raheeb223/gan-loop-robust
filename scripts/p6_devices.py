@@ -76,12 +76,31 @@ def fh_job(a):
                 R11_mohm=Z[0, 0].real * 1e3, runtime_s=r["runtime_s"])
 
 
+def _relaxed_run_deck(deck, workdir=None, timeout=900):
+    """Fallback for the rare deck on which ngspice stalls at reltol=1e-4 (EPC2302 optimal/Kelvin, damped drive):
+    reltol 3e-4, itl4 500.  The relaxed case agrees with its common-return neighbour within 0.2 points."""
+    return _RUN_DECK(deck.replace("reltol=1e-4", "reltol=3e-4").replace("itl4=200", "itl4=500"), workdir, timeout)
+
+
+_RUN_DECK = ss.run_deck
+
+
 def sp_job(kw):
+    keys = ("overshoot_pct", "dvdt_V_per_ns", "f_ring", "vgs_ls_peak")
     try:
         o = ss.run_bench(ss.Bench(t_stop=150e-9, **kw))
-        return {k: o.get(k, np.nan) for k in ("overshoot_pct", "dvdt_V_per_ns", "f_ring", "vgs_ls_peak")}
+        return {k: o.get(k, np.nan) for k in keys}
+    except Exception as ex:
+        if "timed out" not in str(ex):
+            return dict(err=str(ex)[:200])
+    try:                                   # one retry with relaxed tolerance after a solver stall
+        ss.run_deck = _relaxed_run_deck
+        o = ss.run_bench(ss.Bench(t_stop=150e-9, **kw))
+        return dict({k: o.get(k, np.nan) for k in keys}, note="reltol 3e-4 retry")
     except Exception as ex:
         return dict(err=str(ex)[:200])
+    finally:
+        ss.run_deck = _RUN_DECK
 
 
 def main():
@@ -111,16 +130,19 @@ def main():
         L.to_csv(OUT / "coupled_L100.csv", index=False)
     print(L.round(4).to_string(), flush=True)
 
-    cal = pd.read_csv(ROOT / "results" / "tables" / "circuit_validation.csv").iloc[0]
+    CAL = ss.calibration()
     sj, meta = [], []
     for _, r in L.iterrows():
         L1 = r.L11_nH * 1e-9 + ESL
         k12 = r.M12_nH * 1e-9 / np.sqrt(L1 * r.L22_nH * 1e-9)
         k13 = r.M13_nH * 1e-9 / np.sqrt(L1 * r.L33_nH * 1e-9)
         k23 = r.M23_nH / np.sqrt(r.L22_nH * r.L33_nH)
-        for drive, kw in (("calibrated_20A", dict(r_pullup=float(cal.r_pullup), iload=20.0)),
-                          ("strong_1ohm_40A", dict(r_pullup=1.0, iload=40.0))):
-            sj.append(dict(device=r.device, vin=BUS[r.device], L_loop=L1, R_loop=float(cal.R_damp),
+        # posterior mode, its strongly damped end (4 ohm, 150 ps: low end of the 90 % interval of the
+        # unfiltered EPC2015C overshoot, scripts/p11_circuit.py), and a 1 ohm / 40 A stress case
+        for drive, kw in (("calibrated_20A", dict(r_pullup=CAL["r_pullup"], iload=20.0, tau_oss=CAL["tau_oss"])),
+                          ("damped_20A", dict(r_pullup=4.0, iload=20.0, tau_oss=150e-12)),
+                          ("strong_1ohm_40A", dict(r_pullup=1.0, iload=40.0, tau_oss=CAL["tau_oss"]))):
+            sj.append(dict(device=r.device, vin=BUS[r.device], L_loop=L1, R_loop=r.R11_mohm * 1e-3,
                            L_gate_hs=r.L22_nH * 1e-9, L_gate_ls=r.L33_nH * 1e-9, k_p_hs=k12, k_p_ls=k13, k_hs_ls=k23,
                            **kw))
             meta.append(dict(device=r.device, family=r.family, gate=r.gate, drive=drive, vin=BUS[r.device],

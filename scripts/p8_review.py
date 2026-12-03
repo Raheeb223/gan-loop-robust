@@ -85,8 +85,11 @@ def spice_job(kw):
 def shoot_through():
     import p3_spice as P3
     Lt = pd.read_csv(ROOT / "results" / "phase3" / "coupled_L100.csv")
-    cal = pd.read_csv(ROOT / "results" / "tables" / "circuit_validation.csv").iloc[0]
-    rup, rd = float(cal.r_pullup), float(cal.R_damp)
+    import spice_sim as ss
+    CAL = ss.calibration()
+    rup, tau = CAL["r_pullup"], CAL["tau_oss"]
+    Zc = pd.read_csv(ROOT / "results" / "phase3" / "coupled_Z.csv")
+    Zc = Zc[np.isclose(Zc.f_Hz, 1e8) & (Zc.i == 0) & (Zc.j == 0)].set_index("case").R_mohm * 1e-3
     jobs, meta = [], []
     for _, r in Lt[Lt.case.str.endswith("_sweep")].iterrows():
         L1 = r.L11_nH * 1e-9 + P3.ESL
@@ -94,7 +97,7 @@ def shoot_through():
         k13 = r.L13_nH * 1e-9 / np.sqrt(L1 * r.L33_nH * 1e-9)
         k23 = r.L23_nH / np.sqrt(r.L22_nH * r.L33_nH)
         base = dict(L_loop=L1, L_gate_hs=r.L22_nH * 1e-9, L_gate_ls=r.L33_nH * 1e-9, k_p_hs=k12, k_p_ls=k13,
-                    k_hs_ls=k23, R_loop=rd)
+                    k_hs_ls=k23, R_loop=float(Zc[r.case]), tau_oss=tau)
         for drive, extra in (("calibrated_20A", dict(r_pullup=rup, iload=20.0)),
                              ("strong_1ohm_40A", dict(r_pullup=1.0, iload=40.0))):
             jobs.append(dict(base, **extra))
@@ -110,7 +113,7 @@ def turnoff_job(kw):
     """(e) Low-side hard turn-off with reverse load current (boost / negative-current operation):
     the low-side device commutates its own current, so M13 acts as its own common-source inductance."""
     import spice_sim as ss
-    o = ss.run_bench(ss.Bench(t_stop=60e-9, **kw))
+    o = ss.run_bench(ss.Bench(t_stop=60e-9, iload_ramp=2.5e-9, **kw))  # ramp: startup aid at -40 A
     t, v, vsw = o["t"], o["vgs_ls_int"], o["vsw"]
     t1, vin = 5e-9, o["vin"]
     m = t >= t1
@@ -130,15 +133,19 @@ def turnoff_job(kw):
 def ls_turnoff():
     import p3_spice as P3
     Lt = pd.read_csv(ROOT / "results" / "phase3" / "coupled_L100.csv")
-    cal = pd.read_csv(ROOT / "results" / "tables" / "circuit_validation.csv").iloc[0]
-    rup, rd = float(cal.r_pullup), float(cal.R_damp)
+    import spice_sim as ss
+    CAL = ss.calibration()
+    rup, tau = CAL["r_pullup"], CAL["tau_oss"]
+    Zc = pd.read_csv(ROOT / "results" / "phase3" / "coupled_Z.csv")
+    Zc = Zc[np.isclose(Zc.f_Hz, 1e8) & (Zc.i == 0) & (Zc.j == 0)].set_index("case").R_mohm * 1e-3
     jobs, meta = [], []
     for _, r in Lt[Lt.case.str.endswith("_sweep")].iterrows():
         L1 = r.L11_nH * 1e-9 + P3.ESL
         k12 = r.L12_nH * 1e-9 / np.sqrt(L1 * r.L22_nH * 1e-9)
         k13 = r.L13_nH * 1e-9 / np.sqrt(L1 * r.L33_nH * 1e-9)
         k23 = r.L23_nH / np.sqrt(r.L22_nH * r.L33_nH)
-        base = dict(L_loop=L1, L_gate_hs=r.L22_nH * 1e-9, L_gate_ls=r.L33_nH * 1e-9, R_loop=rd, r_pullup=rup)
+        base = dict(L_loop=L1, L_gate_hs=r.L22_nH * 1e-9, L_gate_ls=r.L33_nH * 1e-9, R_loop=float(Zc[r.case]),
+                    tau_oss=tau, r_pullup=rup)
         for iload in (-20.0, -40.0):
             for coup, kk in (("coupled", dict(k_p_hs=k12, k_p_ls=k13, k_hs_ls=k23)), ("uncoupled", {})):
                 jobs.append(dict(base, iload=iload, **kk))

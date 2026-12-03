@@ -11,6 +11,7 @@ Outputs: results/tables/canonical_fh.csv, results/raw/canonical_fh/<job>/...
 """
 from __future__ import annotations
 
+import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -24,7 +25,9 @@ import fhrun  # noqa: E402
 import geom  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "results" / "raw" / "canonical_fh"
+# FH_TOL other than the default writes a separate set of outputs (solver-tolerance check)
+SUF = "" if fhrun.TOL == "1e-3" else f"_tol{fhrun.TOL}"
+RAW = ROOT / "results" / "raw" / f"canonical_fh{SUF}"
 TAB = ROOT / "results" / "tables"
 
 # filament width ladder (mm) and thickness filaments
@@ -79,7 +82,7 @@ def main():
                              exact2d_nH=an.two_bar_loop_L(l * 1e-3, w * 1e-3, 35e-6, e * 1e-3) * 1e9)
 
     rows = []
-    with ProcessPoolExecutor(max_workers=8) as ex:
+    with ProcessPoolExecutor(max_workers=int(os.environ.get("FH_WORKERS", 8))) as ex:
         for jid, res, rt, err in ex.map(_job, jobs):
             m = dict(meta[jid], job=jid, runtime_s=rt, error=err)
             for f, (L, R) in res.items():
@@ -89,7 +92,7 @@ def main():
                 print("FAILED", jid, err)
     df = pd.DataFrame(rows)
     TAB.mkdir(parents=True, exist_ok=True)
-    df.to_csv(TAB / "canonical_fh_raw.csv", index=False)
+    df.to_csv(TAB / f"canonical_fh_raw{SUF}.csv", index=False)
 
     # ---- summaries
     out = []
@@ -113,7 +116,7 @@ def main():
                         src=r.src))
     s = pd.DataFrame(out)
     s["err_pct"] = 100 * (s.fh_nH - s.ref_nH) / s.ref_nH
-    s.to_csv(TAB / "canonical_fh.csv", index=False)
+    s.to_csv(TAB / f"canonical_fh{SUF}.csv", index=False)
     pd.set_option("display.width", 200)
     print(s.round(4).to_string())
 

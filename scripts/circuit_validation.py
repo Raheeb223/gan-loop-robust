@@ -51,11 +51,10 @@ ESL_0402 = 0.35
 
 
 def our_L(sweep: pd.DataFrame, fam, T_mil, d1_mil):
-    """L at 100 MHz for (family, T, d1).  WP010 Design 2 (31 mil board, 12 mil inner
-    distance) is geometrically impossible with 2 oz copper on all four layers
-    (2 x 0.305 + 4 x 0.070 = 0.89 mm > 0.787 mm), so it is absent from our sweep; for the
-    optimal and lateral loops L is independent of T (< 0.5 %, epc_sweep_hf.csv), so the
-    nearest feasible T is used and flagged."""
+    """L at 100 MHz for (family, T, d1).  WP010 Design 2 (31 mil board, 12 mil inner distance) has a
+    negative core with 2 oz copper on all four layers; the sweep builds it, and the 62/26 board, with
+    1 oz outer / 0.5 oz inner copper instead (layouts.epc_copper, scripts/p17_stackup.py), so an exact
+    (T, d1) match exists for every measured board.  The nearest-T fallback is kept for other inputs."""
     s = sweep[(sweep.family == fam) & ((sweep.d1 / MIL).round() == d1_mil)].copy()
     s["dT"] = ((s["T"] / MIL).round() - T_mil).abs()
     s = s.sort_values("dT")

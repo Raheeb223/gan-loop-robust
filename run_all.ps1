@@ -38,5 +38,20 @@ Step 'P6 newer devices (EPC2218, EPC2302)' { & $py scripts\p6_devices.py }
 Step 'P4 FastHenry campaign (~424 runs, ~1.5 h)' { & $py scripts\p4_campaign.py }
 Step 'P4 surrogate, conformal intervals, Sobol' { & $py scripts\p4_uq.py }
 Step 'P5 NSGA-II robust optimisation + KiCad boards' { & $py scripts\p5_opt.py }
+Step 'P7 extension figures'        { & $py scripts\p7_figures.py }
+# ---- revision (results/revision); FastHenry stages ~3 h, SPICE grid ~2 h on 4 cores
+Step 'R stackup feasibility (31/12, 62/26 mil rebuilt)' { & $py scripts\p17_stackup.py }
+Step 'R solver-tolerance check (1e-3 vs 1e-5)' { & $py scripts\p18_tolcheck.py; $env:FH_TOL='1e-5'; & $py scripts\canonical_fh.py; Remove-Item Env:FH_TOL }
+Step 'R physical tolerance campaign (553 runs)' { & $py scripts\p10_physical.py }
+Step 'R surrogate refit with physical runs' { & $py scripts\p15_refit.py }
+Step 'R direct-solver variance decomposition' { & $py scripts\p16_decompose.py }
+Step 'R surrogate Sobol, share map, yield, robust vs nominal, GP/PCE/NN, jackknife+' { & $py scripts\p12_uq_revision.py }
+Step 'R 120-run verification of the Pareto picks' { & $py scripts\p14_verify.py }
+Step 'R circuit calibration grid + Bayesian calibration' { & $py scripts\p11_circuit.py grid calibrate }
+Step 'R recalibrated coupled SPICE, false turn-on' { & $py scripts\p3_spice.py }
+Step 'R review checks (incl. reverse transition)' { & $py scripts\p8_review.py sobol shoot mesh kelvin turnoff }
+Step 'R devices with recalibrated drive' { & $py scripts\p6_devices.py }
+Step 'R tolerance-to-circuit propagation' { & $py scripts\p13_propagate.py }
+Step 'paper figures'               { & $py scripts\p9_paper_figures.py }
 if (Test-Path paper) { Step 'LaTeX source + Overleaf zip' { & $py scripts\make_latex.py; & $py scripts\make_overleaf_zip.py; & $py scripts\make_ojpel_zip.py } }
 Write-Host 'done' -ForegroundColor Green

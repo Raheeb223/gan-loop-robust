@@ -16,7 +16,18 @@
   "n_via": 5,
   "n_bridge": 5,
   "pitch": 0.2,
-  "margin_plane": 1.0
+  "margin_plane": 1.0,
+  "fet_l": 1.635,
+  "bump": 0.1,
+  "via_w": 0.25,
+  "dx_die": 0.0,
+  "rot_deg": 0.0,
+  "bump_tilt": 0.0,
+  "etch": 0.0,
+  "gate": "none",
+  "l_gate": 3.0,
+  "w_gate": 0.3,
+  "s_gate": 0.5
  },
  "rects": [
   {

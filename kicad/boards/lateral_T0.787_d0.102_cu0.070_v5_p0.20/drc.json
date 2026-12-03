@@ -1,15 +1,11 @@
 {
     "$schema": "https://schemas.kicad.org/drc.v1.json",
     "coordinate_units": "mm",
-    "date": "2026-11-19T07:48:43",
+    "date": "2026-12-03T22:49:05",
     "ignored_checks": [
         {
             "description": "Footprint has no courtyard defined",
             "key": "missing_courtyard"
-        },
-        {
-            "description": "Solder mask aperture bridges items with different nets",
-            "key": "solder_mask_bridge"
         },
         {
             "description": "Track endpoint not centered on via",

@@ -20,6 +20,9 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 FASTHENRY = Path(os.environ.get("FASTHENRY", ROOT / "tools" / "bin" / "fasthenry.exe"))
+# GMRES tolerance (FastHenry -t).  1e-3 is the FastHenry default and was used for every production run;
+# set FH_TOL=1e-5 to repeat a study at the tighter tolerance (results/revision/tol_check.csv compares both).
+TOL = os.environ.get("FH_TOL", "1e-3")
 
 _num = r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?"
 
@@ -48,7 +51,8 @@ def parse_zc(path: Path) -> dict[float, np.ndarray]:
     return out
 
 
-def run(inp_text: str, workdir: Path, timeout: float = 7200.0, extra_args: list[str] | None = None) -> dict:
+def run(inp_text: str, workdir: Path, timeout: float = 7200.0, extra_args: list[str] | None = None,
+        tol: str | None = None) -> dict:
     """Write `inp_text` to workdir/model.inp, run FastHenry, return parsed results.
 
     Returns dict with keys: freqs (array), Z (array of matrices), L (self-L of port 1, H),
@@ -63,7 +67,7 @@ def run(inp_text: str, workdir: Path, timeout: float = 7200.0, extra_args: list[
         zc.unlink()
     t0 = time.perf_counter()
     proc = subprocess.run(
-        [str(FASTHENRY), *(extra_args or []), "model.inp"],
+        [str(FASTHENRY), "-t", tol or TOL, *(extra_args or []), "model.inp"],
         cwd=workdir, capture_output=True, text=True, timeout=timeout,
     )
     dt = time.perf_counter() - t0

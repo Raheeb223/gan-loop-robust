@@ -114,6 +114,9 @@ if __name__ == "__main__":
     out.mkdir(parents=True, exist_ok=True)
     for fam in ("optimal", "vertical", "lateral", "lateral_stitched"):
         for T, d1 in ((31, 4), (31, 12), (62, 4), (62, 26)):
-            p = layouts.Params(family=fam, T=T * 0.0254, d1=d1 * 0.0254)
+            cu, cu_in, flag = layouts.epc_copper(T * 0.0254, d1 * 0.0254)
+            if flag == "infeasible":
+                continue
+            p = layouts.Params(family=fam, T=T * 0.0254, d1=d1 * 0.0254, cu=cu, cu_in=cu_in)
             (out / f"{p.tag()}.json").write_text(json.dumps(build(p), indent=1))
     print("wrote", len(list(out.glob('*.json'))), "primitive files")

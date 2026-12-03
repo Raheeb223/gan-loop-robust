@@ -1,6 +1,6 @@
 # gan-loop-robust
 
-**Open-source, verified extraction of GaN half-bridge PCB power-loop inductance, from KiCad layout to switching behaviour.**
+**Package-to-board interconnect parasitics of GaN half-bridges under manufacturing tolerance: an open, verified extraction workflow from KiCad layout to switching behaviour.**
 
 This repository is the reproducibility package for the accompanying manuscript (under review).
 It contains all code, input data, generated KiCad boards, result tables and figures. One
@@ -18,11 +18,11 @@ inductances into switching waveforms.
 
 | Tier | Reference | Result |
 |---|---|---|
-| 1a | Exact 2-D geometric-mean-distance solution; Grover bar formula | FastHenry within 0.02 % and 0.13 % (DC) |
+| 1a | Exact 2-D antiparallel-plate solution; Grover bar formula | FastHenry within 0.012–0.061 % and 0.13–0.25 % |
 | 1b | Published commercial FEA (Letellier *et al.*, IEEE TPEL 2018), three power loops | FastHenry within 0.9–2.6 % |
-| 1c | openEMS full-wave FDTD (independent method) | within 0.4–5.2 % of FastHenry |
-| 2  | EPC commercial simulation (WP010 / Reusch & Strydom), three layout families | optimal −1.2 %, vertical +2.5 % (31/4 mil); all trends reproduced |
-| 3  | EPC measured overshoot (8 boards) | calibrated on one layout family, other two predicted: hold-out MAE 7.7 percentage points |
+| 1c | openEMS full-wave FDTD (independent method, PEC twin) | within 0.4–5.2 % of FastHenry |
+| 2  | EPC commercial simulation (WP010 / Reusch & Strydom), three layout families | optimal −1.1 %, vertical +2.4 % (31/4 mil); qualitative elsewhere |
+| 3  | EPC measured overshoot (8 boards) | Bayesian calibration on one layout family, other two predicted: hold-out MAE 8.6 percentage points; 5 of 8 boards inside the predictive band |
 
 Known differences larger than 10 % between this work and published data, with their
 assessment, are listed in [`results/discrepancies.md`](results/discrepancies.md).
@@ -39,12 +39,30 @@ assessment, are listed in [`results/discrepancies.md`](results/discrepancies.md)
 | FastHenry campaign over design + fabrication-tolerance variables | `p4_campaign.py` | `results/phase4/campaign.csv` |
 | Gaussian-process surrogate, split-conformal intervals, Sobol indices | `p4_uq.py` | `results/phase4/` |
 | NSGA-II robust optimisation, FastHenry verification, KiCad boards | `p5_opt.py` | `results/phase5/`, `kicad/boards_p5/` |
-| EPC2218 and EPC2302 (2026 datasheets): models, extraction, switching | `devices.py`, `p6_devices.py` | `results/phase6/` |
+| EPC2218 and EPC2302 (current datasheets): models, extraction, switching | `devices.py`, `p6_devices.py` | `results/phase6/` |
 
-Fabrication tolerances are taken from the JLCPCB capabilities page where stated
-(finished thickness ±10 %, PTH +0.13/−0.08 mm, hole position ±0.075 mm); the remaining
-ones (copper thickness, bump height, die offset) are marked as assumptions in
-`scripts/p4_campaign.py`.
+## Revision analyses (physical tolerance model)
+
+The first-dielectric thickness is modelled from its physical causes: prepreg resin content
+(±3 points, laminate datasheet), inner-copper fill and copper thickness. Plated-hole size comes
+from the board fabricator, solder-bar height (100 ± 20 µm, a proxy for post-reflow standoff) from
+the device datasheet; inner-copper fill, etch, die offset, rotation and tilt are stated
+assumptions (`scripts/p10_physical.py`). With these, resin content and bump height cause
+86–94 % of the loop-inductance variance and copper thickness less than 0.1 %.
+
+| Analysis | Script | Output |
+|---|---|---|
+| Physically valid stack-ups for the 31/12 and 62/26 mil study boards | `p17_stackup.py` | `results/revision/stackup_fix.csv` |
+| FastHenry GMRES tolerance 1e-3 vs 1e-5 | `p18_tolcheck.py` | `results/revision/tol_check.csv` |
+| Direct FastHenry campaign under the physical tolerance model | `p10_physical.py` | `results/revision/phys_runs.csv` |
+| Surrogate refit with the direct runs (640 training points) | `p15_refit.py` | `results/revision/gp_rev_accuracy.csv` |
+| Variance decomposition from direct runs only (no surrogate) | `p16_decompose.py` | `direct_shares.csv`, `direct_spread.csv`, `oat_effects.csv` |
+| Surrogate Sobol, share map vs resin tolerance, yield, robust vs nominal, GP/PCE/NN, jackknife+ | `p12_uq_revision.py` | `sobol_phys.csv`, `share_map.csv`, `yield.csv`, `robust_vs_nominal.csv`, `surrogate_bench.csv`, `jackknife.csv` |
+| 120-run direct verification of the Pareto picks | `p14_verify.py` | `verify120_runs.csv`, `verify120.csv` |
+| Circuit calibration grid, Bayesian calibration, leave-one-family-out | `p11_circuit.py` | `cal_*.csv`, `calibration.json` |
+| Tolerance propagation to overshoot, ringing and gate voltage | `p13_propagate.py` | `propagate_*.csv` |
+
+All revision outputs are in `results/revision/`.
 
 ## Requirements
 

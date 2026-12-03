@@ -99,22 +99,32 @@ def sobol():
 
 
 def pareto():
-    P = pd.read_csv(ROOT / "results" / "phase5" / "pareto.csv")
+    """Revised robust front (revised GP, physical tolerance model), nominal-objective front evaluated with the
+    same robust bound, the three selected designs and their direct FastHenry 95th percentiles (120 runs each,
+    bar up to the distribution-free 95 % upper confidence bound)."""
+    import p12_uq_revision as Q
+    import p15_refit
+    R = pd.read_csv(ROOT / "results" / "revision" / "robust_vs_nominal.csv")
     picks = pd.read_csv(ROOT / "results" / "phase5" / "picks.csv")
-    V = pd.read_csv(ROOT / "results" / "phase5" / "verify.csv").set_index("pick").loc[picks.pick]
-    refs = pd.read_csv(ROOT / "results" / "phase5" / "references.csv")
+    V = pd.read_csv(ROOT / "results" / "revision" / "verify120.csv").set_index("pick").loc[picks.pick]
+    sur = p15_refit.load_rev()
+    Ut = Q.sample(256, np.random.default_rng(31))
     fig, ax = plt.subplots(figsize=(W, 2.2))
-    ax.plot(P.copper_area_mm2, P.L95_robust_nH, "o", ms=2.2, color=BLUE, mec="none", label="Pareto front (1080 prepreg)")
-    ax.plot(picks.copper_area_mm2, picks.L95_robust_nH, "*", ms=8, color="black", label="Selected designs")
-    ax.plot(picks.copper_area_mm2, V.fh_p95_nH.values, "x", ms=6, mew=1.0, color=RED,
-            label="FastHenry 95th percentile")
-    mk = {"nominal_3313": ("s", "Nominal, 3313 prepreg", ORANGE), "nominal_7628": ("D", "Nominal, 7628 prepreg", GREEN)}
-    for _, r in refs.iterrows():
-        m, lab, c = mk.get(r["name"], ("^", r["name"], "black"))
-        ax.plot(r.copper_area_mm2, r.L95_robust_nH, m, ms=5, mfc="white", mec=c, mew=1.0, label=lab)
+    rb, nm = R[R.front == "robust"].sort_values("area"), R[R.front == "nominal"].sort_values("area")
+    ax.plot(rb.area, rb.L95_robust, "o", ms=2.4, color=BLUE, mec="none", label="Robust front (1080 prepreg)")
+    ax.plot(nm.area, nm.L95_robust, "o", ms=3.6, mfc="none", mec="0.55", mew=0.5, label="Nominal-objective front")
+    ax.plot(picks.copper_area_mm2, V.L95_robust_pred.values, "*", ms=8, color="black", label="Selected designs, $L_{95}$")
+    p95, ub = V.fh_p95.values, V.fh_p95_ucb95.values
+    ax.errorbar(picks.copper_area_mm2, p95, yerr=[np.zeros_like(p95), ub - p95], fmt="x", ms=6, mew=1.0, color=RED,
+                elinewidth=0.8, capsize=2, label="FastHenry P95 (to 95 % UCB)")
+    for name, st, m, c in (("Nominal, 3313 prepreg", "3313", "s", ORANGE), ("Nominal, 7628 prepreg", "7628", "D", GREEN)):
+        d = dict(d1={"3313": 0.099, "7628": 0.21}[st], n_via=5.0, l_vin=1.2, l_sw=1.0, l_gnd=1.0)
+        mu, sd = sur.predict(Q.X_phys(st, Ut, design=d))
+        ax.plot(13.12, np.percentile(np.exp(mu + sur.q[0.05] * sd), 95), m, ms=5, mfc="white", mec=c, mew=1.0, label=name)
     ax.set_xlabel("Copper area next to the devices (mm$^2$)")
     ax.set_ylabel("Robust $L_{95}$ at 100 MHz (nH)")
-    ax.legend(loc="upper right", fontsize=6.5, handletextpad=0.4, labelspacing=0.3)
+    ax.legend(loc="upper left", fontsize=6.0, handletextpad=0.4, labelspacing=0.25, ncol=2, columnspacing=0.8)
+    ax.set_ylim(0.26, 0.60)
     fig.tight_layout(pad=0.2)
     F.save(fig, "fig_p5_pareto")
 
@@ -155,6 +165,52 @@ def uq_combined():
     F.save(fig, "fig_p4_uq")
 
 
+def uq_revised():
+    """Revision version of fig_p4_uq: (a) revised surrogate parity on the 64 test layouts and the held-out direct
+    runs, (b) variance shares from the direct FastHenry runs (bars, bootstrap 95 % CI) with the surrogate Sobol
+    total indices (markers), physical tolerance model."""
+    import p4_uq
+    import p15_refit
+    from p4_campaign import VARS
+    sur = p15_refit.load_rev()
+    A = p4_uq.load()
+    te = A[A.set == "test"]
+    lo, mid, hi = sur.interval(te[VARS].values, 0.05)
+    D = pd.read_csv(ROOT / "results" / "revision" / "direct_shares.csv")
+    S = pd.read_csv(ROOT / "results" / "revision" / "sobol_phys.csv")
+    S["style"] = S["style"].astype(str)
+    D["style"] = D["style"].astype(str)
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(W, 1.95), gridspec_kw=dict(width_ratios=[1, 1.25]))
+    a1.errorbar(te.L_nH, mid, yerr=[mid - lo, hi - mid], fmt="o", ms=2.2, mfc=BLUE, mec=BLUE, mew=0.5,
+                ecolor="#7fb3d9", elinewidth=0.5, capsize=0)
+    lim = [0.27, 0.62]
+    a1.plot(lim, lim, "k-", lw=0.5)
+    a1.set_xlim(lim); a1.set_ylim(lim)
+    a1.set_xticks([0.3, 0.4, 0.5, 0.6]); a1.set_yticks([0.3, 0.4, 0.5, 0.6])
+    a1.set_xlabel("FastHenry $L$ (nH)"); a1.set_ylabel("Surrogate $L$ (nH)", labelpad=1)
+    a1.set_title("(a)", fontsize=8, pad=3)
+    order = ["rc", "bump", "dx_die", "hole", "rho2", "etch", "t_cu"]
+    lab = {"rc": "RC", "bump": "Bump", "dx_die": "Die", "hole": "Hole", "rho2": r"$\rho_2$", "etch": "Etch",
+           "t_cu": "Cu"}
+    for k, (st, sty) in enumerate((("3313", P3313), ("7628", P7628))):
+        d = D[D["style"] == st].set_index("var").loc[order]
+        x = np.arange(len(order)) + (k - 0.5) * 0.4
+        a2.bar(x, d.share, 0.38, yerr=[d.share - d.lo95, d.hi95 - d.share], **sty, label=st,
+               error_kw=dict(ecolor="black", elinewidth=0.5, capsize=1.2, capthick=0.5))
+        s = S[S["style"] == st].set_index("variable")
+        xs = [x[i] for i, v in enumerate(order) if v in s.index]
+        ys = [s.loc[v, "ST"] for v in order if v in s.index]
+        a2.plot(xs, ys, "_", ms=6, mew=1.2, color="black", label="Surrogate" if k == 0 else None)
+    a2.set_xticks(range(len(order)), [lab[v] for v in order], fontsize=6.5)
+    a2.set_ylabel("Variance share", labelpad=1)
+    a2.set_ylim(0, 0.8)
+    a2.grid(axis="x", visible=False)
+    a2.legend(loc="upper right", handlelength=1.2)
+    a2.set_title("(b)", fontsize=8, pad=3)
+    fig.tight_layout(pad=0.2, w_pad=0.8)
+    F.save(fig, "fig_p4_uq")
+
+
 if __name__ == "__main__":
     with plt.rc_context(STYLE):
-        false_turn_on(); parity(); sobol(); uq_combined(); pareto()
+        false_turn_on(); parity(); sobol(); uq_revised(); pareto()

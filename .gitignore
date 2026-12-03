@@ -31,3 +31,5 @@ results/phase4/gp_model.pkl
 
 # review run log
 results/review/*_log*.txt
+results/revision/gp_model_rev.pkl
+results/chain_*.sh

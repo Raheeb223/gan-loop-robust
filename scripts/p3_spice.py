@@ -75,8 +75,8 @@ def sim(kw):
 
 def main():
     Z = pd.read_csv(OUT / "coupled_Z.csv")
-    cal = pd.read_csv(ROOT / "results" / "tables" / "circuit_validation.csv").iloc[0]
-    rup, rd = float(cal.r_pullup), float(cal.R_damp)
+    CAL = ss.calibration()
+    rup, tau = CAL["r_pullup"], CAL["tau_oss"]
     sweeps = sorted(c for c in Z.case.unique() if c.endswith("_sweep"))
     # ---------------- (a) Foster fit of Z11
     frows, ladders = [], {}
@@ -108,8 +108,8 @@ def main():
         k23 = Lm[1, 2] / np.sqrt(Lm[1, 1] * Lm[2, 2])
         R11 = float(Z[(Z.case == c) & np.isclose(Z.f_Hz, 1e8) & (Z.i == 0) & (Z.j == 0)].R_mohm.iloc[0]) * 1e-3
         base = dict(L_loop=L1, L_gate_hs=Lm[1, 1], L_gate_ls=Lm[2, 2])
-        for drive, extra in (("calibrated_20A", dict(r_pullup=rup, R_loop=rd, iload=20.0)),
-                             ("strong_1ohm_40A", dict(r_pullup=1.0, R_loop=rd, iload=40.0))):
+        for drive, extra in (("calibrated_20A", dict(r_pullup=rup, R_loop=R11, tau_oss=tau, iload=20.0)),
+                             ("strong_1ohm_40A", dict(r_pullup=1.0, R_loop=R11, tau_oss=tau, iload=40.0))):
             for coup, kk in (("coupled", dict(k_p_hs=k12, k_p_ls=k13, k_hs_ls=k23)), ("uncoupled", {})):
                 jobs.append(dict(base, **extra, **kk))
                 meta.append(dict(case=c, drive=drive, coupling=coup, L11_nH=Lm[0, 0] * 1e9, L22_nH=Lm[1, 1] * 1e9,
@@ -117,11 +117,12 @@ def main():
                                  k12=k12, k13=k13, R11_mohm=R11 * 1e3))
     # ladder vs fixed-L comparison (calibrated drive, no gate coupling)
     for c, x in ladders.items():
-        net = f"Lesl vc fl00 {ESL:.4e}\n" + ladder_netlist(x, R_extra=rd).replace("Lloop vc fl0 ", "Lloop fl00 fl0 ")
-        jobs.append(dict(r_pullup=rup, R_loop=rd, iload=20.0, ploop_netlist=net, L_gate_hs=1e-9, L_gate_ls=1e-9))
+        net = f"Lesl vc fl00 {ESL:.4e}\n" + ladder_netlist(x, R_extra=0.0).replace("Lloop vc fl0 ", "Lloop fl00 fl0 ")
+        jobs.append(dict(r_pullup=rup, tau_oss=tau, iload=20.0, ploop_netlist=net, L_gate_hs=1e-9, L_gate_ls=1e-9))
         meta.append(dict(case=c, drive="calibrated_20A", coupling="foster_ladder"))
         L100 = float(z[(z.case == c) & (z.i == 0) & (z.j == 0)].L_nH.iloc[0]) * 1e-9
-        jobs.append(dict(r_pullup=rup, R_loop=rd, iload=20.0, L_loop=L100 + ESL))
+        R100 = float(Z[(Z.case == c) & np.isclose(Z.f_Hz, 1e8) & (Z.i == 0) & (Z.j == 0)].R_mohm.iloc[0]) * 1e-3
+        jobs.append(dict(r_pullup=rup, tau_oss=tau, R_loop=R100, iload=20.0, L_loop=L100 + ESL))
         meta.append(dict(case=c, drive="calibrated_20A", coupling="fixed_L100MHz"))
     with ProcessPoolExecutor(max_workers=4) as ex:
         res = list(ex.map(sim, jobs))

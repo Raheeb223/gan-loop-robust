@@ -53,9 +53,10 @@ def _pwl(vexpr, vv, qq):
     return f"pwl({vexpr}, {pts})"
 
 
-def subckt(name: str = "EPC2015C_DS", coss_scale: float = 1.0) -> str:
+def subckt(name: str = "EPC2015C_DS", coss_scale: float = 1.0, tau_oss: float = 0.0) -> str:
     """Return the .subckt text. Pins: D G S.  `coss_scale` scales Cds (for the
-    datasheet typ->max sensitivity study)."""
+    datasheet typ->max sensitivity study).  `tau_oss` (s) gives Coss a series loss resistance
+    tau_oss / Coss(V) (constant-time-constant output-capacitance loss; revision damping model)."""
     cds_pf = COSS_PF - CRSS_PF
     vv, q_ds = charge_table(cds_pf, scale=coss_scale)
     _, q_gd = charge_table(CRSS_PF)
@@ -78,7 +79,7 @@ Bch d s I = V(d,s) >= 0 ? {fwd} : {rev}
 *   I = (C(V)/Cref) * Cref dV/dt, with Cref dV/dt sensed in a linear 1 nF cap.
 *   (ngspice B-source ddt() of a nonlinear charge was numerically unstable here.)
 Eds xds 0 d s 1
-Rxds xds xds2 1e-4
+Rxds xds xds2 {max(tau_oss / 1e-9, 1e-4):.6g}
 Cxds xds2 yds 1n
 Vxds yds 0 0
 Bcds d s I = {_pwl('V(d,s)', np.concatenate([[-20.0], vf]), np.concatenate([[c_ds[0]], c_ds]))} * i(Vxds)

@@ -1,7 +1,8 @@
 """Tier-2: reproduce the WP010 / Reusch Fig. 7b study with FastHenry.
 
 Sweep: family x board thickness (31, 39, 47, 62 mil) x inner-layer distance
-(4, 12, 26 mil), 2 oz copper on all layers (WP010 builds).  Plus a mesh
+(4, 12, 26 mil), 2 oz copper on all layers (WP010 builds) where the core stays >= 0.075 mm,
+else 1 oz outer / 0.5 oz inner (layouts.epc_copper).  Plus a mesh
 convergence ladder on WP010 'Design 1' (31 mil / 4 mil).
 
 Outputs results/tables/epc_sweep.csv, results/tables/epc_mesh.csv
@@ -53,10 +54,11 @@ def main():
             for d in D1_MIL:
                 T = t * MIL
                 d1 = d * MIL
-                # need room for two inner dielectrics + 4 copper layers + a core >= 0.1 mm
-                if 2 * (d1 + 0.07) + 0.1 > T:
+                # 2 oz on all layers where the core stays >= layouts.MIN_CORE, else JLCPCB standard copper
+                cu, cu_in, flag = layouts.epc_copper(T, d1)
+                if flag == "infeasible":
                     continue
-                p = layouts.Params(family=fam, T=T, d1=d1, pitch=PITCH)
+                p = layouts.Params(family=fam, T=T, d1=d1, pitch=PITCH, cu=cu, cu_in=cu_in)
                 jobs.append((p, FW, NH, f"{p.tag()}_nh{NH}"))
     mesh = []
     for fam in FAMS:

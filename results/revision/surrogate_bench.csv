@@ -1,0 +1,4 @@
+model,n_terms,rmse_pct,max_pct
+"GP (Matern 5/2, ARD)",,0.554404625427019,1.3246246341448664
+"PCE (Legendre, total degree 2, LOO-selected)",78.0,0.833668843162576,2.4972459829873728
+MLP 2x32 tanh (mean of 5 seeds),,1.156938340227343,4.499222137123082

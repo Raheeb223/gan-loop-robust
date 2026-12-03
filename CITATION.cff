@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this software or data, please cite it as below."
-title: "gan-loop-robust: open-source, verified extraction of GaN half-bridge PCB power-loop inductance"
+title: "gan-loop-robust: package-to-board interconnect parasitics of GaN half-bridges under manufacturing tolerance"
 authors:
   - family-names: Sadman
     given-names: Raheeb
@@ -15,3 +15,6 @@ keywords:
   - openEMS
   - KiCad
   - ngspice
+  - manufacturing tolerance
+  - uncertainty quantification
+  - interconnect parasitics

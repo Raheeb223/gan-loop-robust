@@ -86,10 +86,10 @@ def curves(name):
     return V, coss, crss, cgs
 
 
-def subckt(name: str, coss_scale: float = 1.0) -> tuple[str, str]:
+def subckt(name: str, coss_scale: float = 1.0, tau_oss: float = 0.0) -> tuple[str, str]:
     """(subckt name, .subckt text).  Pins D G S."""
     if name == "EPC2015C":
-        return "EPC2015C_DS", epc_model.subckt("EPC2015C_DS", coss_scale=coss_scale)
+        return "EPC2015C_DS", epc_model.subckt("EPC2015C_DS", coss_scale=coss_scale, tau_oss=tau_oss)
     d = DEV[name]
     V, coss, crss, cgs = curves(name)
     cds = coss - crss
@@ -117,7 +117,7 @@ def subckt(name: str, coss_scale: float = 1.0) -> tuple[str, str]:
 RG g gi {d['rg']}
 Bch d s I = V(d,s) >= 0 ? {fwd} : {rev}
 Eds xds 0 d s 1
-Rxds xds xds2 1e-4
+Rxds xds xds2 {max(tau_oss / 1e-9, 1e-4):.6g}
 Cxds xds2 yds 1n
 Vxds yds 0 0
 Bcds d s I = {pwl('V(d,s)', c_ds)} * i(Vxds)

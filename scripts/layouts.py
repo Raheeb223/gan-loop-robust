@@ -68,6 +68,9 @@ class Params:
     bump: float = BUMP              # solder bump / seating height (mm)
     via_w: float = VIA_W            # via barrel, square-bar equivalent (mm)
     dx_die: float = 0.0             # die placement offset along x (mm)
+    rot_deg: float = 0.0            # die rotation about z (deg): bump rows shift by y*sin(rot) (revision)
+    bump_tilt: float = 0.0          # bump-height difference across the die width (mm), linear in y (revision)
+    etch: float = 0.0               # etch undercut per edge (mm): equal-area rectangle of the trapezoid (revision)
     # --- gate loops (Phase 3); 'none' reproduces the original power-loop-only geometry
     gate: str = "none"              # none | kelvin | common  (common: LS driver return via to L2)
     l_gate: float = 3.0             # driver-to-gate-pad trace length (mm)
@@ -78,6 +81,27 @@ class Params:
         ci = "" if self.cu_in is None else f"i{self.cu_in:.4f}"
         return (f"{self.family}_T{self.T:.3f}_d{self.d1:.3f}_cu{self.cu:.3f}{ci}"
                 f"_v{self.n_via}_p{self.pitch:.2f}")
+
+
+MIN_CORE = 0.075   # mm, thinnest core a low-cost fab offers (assumption, typical 3 mil)
+
+
+def core_thickness(T, d1, cu, cu_in=None):
+    """L2-L3 core of the symmetric four-layer build.  T = L1-to-L4 copper-centre distance (the finished
+    board is about T + cu + 2 x mask), d1 = dielectric between copper faces."""
+    ci = cu if cu_in is None else cu_in
+    return T - 2 * d1 - cu - 2 * ci
+
+
+def epc_copper(T, d1):
+    """Copper for an EPC/WP010 study board (T, d1 in mm).  WP010 builds use 2 oz on all layers; where that
+    leaves a core thinner than MIN_CORE (31/12 mil: -0.032 mm, 62/26 mil: 0.044 mm) the JLCPCB standard
+    copper (1 oz outer, 0.5 oz inner) is used instead and the board is flagged; returns (cu, cu_in, flag)."""
+    if core_thickness(T, d1, 0.070) >= MIN_CORE:
+        return 0.070, None, ""
+    if core_thickness(T, d1, 0.035, 0.0152) >= MIN_CORE:
+        return 0.035, 0.0152, "reduced_copper"
+    return None, None, "infeasible"
 
 
 def _z(p: Params):
@@ -95,12 +119,14 @@ def _ys(W, k, inset=0.25):
 def _device(g: Geometry, tag, pl_in, pl_out, x0, p: Params, zt):
     """FET between plane pl_in (left) and pl_out (right), die spanning x0..x0+p.fet_l."""
     x0 = x0 + p.dx_die
+    sr = np.sin(np.radians(p.rot_deg))
     for i, y in enumerate(_ys(p.W, p.n_bridge, inset=p.W / (2 * p.n_bridge))):
-        a = g.contact(pl_in, f"{tag}a{i}", x0 + 0.3, y)
-        b = g.contact(pl_out, f"{tag}b{i}", x0 + p.fet_l - 0.3, y)
-        zd = zt + p.cu / 2 + p.bump
-        ua = g.node(f"{tag}ua{i}", x0 + 0.3, y, zd)
-        ub = g.node(f"{tag}ub{i}", x0 + p.fet_l - 0.3, y, zd)
+        dx = y * sr
+        a = g.contact(pl_in, f"{tag}a{i}", x0 + 0.3 + dx, y)
+        b = g.contact(pl_out, f"{tag}b{i}", x0 + p.fet_l - 0.3 + dx, y)
+        zd = zt + p.cu / 2 + p.bump + p.bump_tilt * y / p.W
+        ua = g.node(f"{tag}ua{i}", x0 + 0.3 + dx, y, zd)
+        ub = g.node(f"{tag}ub{i}", x0 + p.fet_l - 0.3 + dx, y, zd)
         wb = p.W / p.n_bridge * 0.8
         g.bar(a, ua, 0.18 * 1.5, 0.18 * 1.5, wdir=(0, 1, 0))    # solder bumps (bar ~ 0.27 mm)
         g.bar(ub, b, 0.18 * 1.5, 0.18 * 1.5, wdir=(0, 1, 0))
@@ -138,6 +164,9 @@ def _bundle_port(g: Geometry, plane_p, plane_m, pts_p, pts_m, port_box):
 
 
 def build(p: Params) -> Geometry:
+    if p.etch:
+        from dataclasses import replace
+        p = replace(p, W=p.W - 2 * p.etch, etch=0.0)
     zt, zb, z2 = _z(p)
     W = p.W
     g = Geometry(p.tag(), notes=str(asdict(p)))
