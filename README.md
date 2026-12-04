@@ -65,6 +65,7 @@ assumptions (`scripts/p10_physical.py`). With these, resin content and bump heig
 | Leave-one-board-out calibration (Student-t predictive) and posterior intervals of device-level overshoot, dv/dt and ring frequency | `p20_lobo.py` | `cal_lobo.csv`, `cal_device_intervals.csv` |
 | Device comparison at 125 °C junction (datasheet R_DS(on) and threshold curves) | `p21_hot.py` | `hot_switching.csv` |
 | Datasheet-derived device models vs the EPC vendor SPICE models (capacitances, output/transfer characteristics, switching at 25/125 °C). Needs `EPCGaNLibrary.lib` from epc-co.com in `data/vendor/epc_models/` (not redistributed) | `p22_vendor.py` | `vendor_static.csv`, `vendor_coss.csv`, `vendor_iv.csv`, `vendor_switching.csv` |
+| Robustness of the layout ranking to the calibration uncertainty (rank correlation over the posterior; vertical vs optimal peak for every device model, drive and Tj) | `p23_ranking.py` | `ranking.csv`, `ranking_devices.csv` |
 
 All revision outputs are in `results/revision/`.
 

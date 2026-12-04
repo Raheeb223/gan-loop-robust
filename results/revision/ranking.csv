@@ -1,0 +1,9 @@
+,value
+posterior mean Kendall tau (8 boards),0.7857124724383056
+posterior P(tau > 0.5),0.9999999960437169
+posterior mean fraction of 28 pairs ordered as measured,0.8928562362191529
+worst grid point (w > 1e-3): fraction ordered,0.8928571428571429
+"P(optimal<lateral, 31 mil, device level)",0.1546876739652591
+"P(optimal<vertical, 31 mil, device level)",0.9253142560164943
+"P(optimal<lateral, 62 mil, device level)",0.1652154106249836
+"P(optimal<vertical, 62 mil, device level)",1.0
