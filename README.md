@@ -61,6 +61,9 @@ assumptions (`scripts/p10_physical.py`). With these, resin content and bump heig
 | 120-run direct verification of the Pareto picks | `p14_verify.py` | `verify120_runs.csv`, `verify120.csv` |
 | Circuit calibration grid, Bayesian calibration, leave-one-family-out | `p11_circuit.py` | `cal_*.csv`, `calibration.json` |
 | Tolerance propagation to overshoot, ringing and gate voltage | `p13_propagate.py` | `propagate_*.csv` |
+| Variance shares under other tolerance distributions (truncated normal, narrower bump range) and widened ranges (`python scripts/p19_tolsens.py run`) | `p19_tolsens.py` | `tolsens_runs.csv`, `tolsens_shares.csv` |
+| Leave-one-board-out calibration (Student-t predictive) and posterior intervals of device-level overshoot, dv/dt and ring frequency | `p20_lobo.py` | `cal_lobo.csv`, `cal_device_intervals.csv` |
+| Device comparison at 125 °C junction (datasheet R_DS(on) and threshold curves) | `p21_hot.py` | `hot_switching.csv` |
 
 All revision outputs are in `results/revision/`.
 
