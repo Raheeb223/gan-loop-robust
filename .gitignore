@@ -33,3 +33,6 @@ results/phase4/gp_model.pkl
 results/review/*_log*.txt
 results/revision/gp_model_rev.pkl
 results/chain_*.sh
+
+# EPC vendor SPICE library (copyrighted, download from epc-co.com)
+data/vendor/
